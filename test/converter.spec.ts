@@ -1,7 +1,7 @@
 /*eslint-disable prefer-destructuring */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { describe, expect, test } from '@jest/globals';
+import { describe, expect, jest, test } from '@jest/globals';
 
 import * as fs from 'fs';
 import * as path from 'path';
@@ -216,6 +216,36 @@ describe('resolver test suite', () => {
       expect(d.hasOwnProperty('example')).toBeFalsy();
     }
     done();
+  });
+
+  test('Convert a property named examples without rewriting example data', () => {
+    const data = { examples: ['first', 'second'] };
+    const item = { type: ['string', 'null'], examples: ['first', 'second'] };
+    const schema = {
+      type: 'object',
+      examples: [data],
+      properties: { examples: { type: 'array', items: item } },
+    };
+    const input = { components: { schemas: { Sample: schema } } };
+    const converted: any = new Converter(input).convert();
+    const result = converted.components.schemas.Sample;
+
+    expect(result.example).toEqual(data);
+    expect(result.properties.examples.items).toEqual({ type: 'string', nullable: true, example: 'first' });
+  });
+
+  test('Report a nested conversion error only once', () => {
+    const item = { type: 'string', format: 'binary', contentEncoding: 'base64' };
+    const list = { type: 'array', items: { type: 'array', items: item } };
+    const converter = new Converter({ components: { schemas: { list } } });
+    const originalError = console.error;
+    console.error = jest.fn();
+    try {
+      expect(() => converter.convert()).toThrow('Cannot down convert this OpenAPI definition.');
+      expect(console.error).toHaveBeenCalledTimes(1);
+    } finally {
+      console.error = originalError;
+    }
   });
 
   test('Verify issue #37: property description preserved on description/$ref', (done) => {
