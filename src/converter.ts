@@ -196,7 +196,7 @@ export class Converter {
    * Replace all `examples` with `example`, using `examples[0]`
    */
   convertJsonSchemaExamples() {
-    const schemaVisitor: SchemaVisitor = (schema: SchemaObject): SchemaObject => {
+    const schemaVisitor = (schema: SchemaObject, walkChildren = true): SchemaObject => {
       for (const key in schema) {
         const subSchema = schema[key];
         if (subSchema !== null && typeof subSchema === 'object') {
@@ -219,8 +219,8 @@ export class Converter {
               // TODO: Add an else here to check example for `id` and delete the example if this.deleteExampleWithId
               // We've put most of those in `examples` so this is probably not needed, but it would be more robust.
             }
-          } else {
-            schema[key] = walkObject(subSchema, schemaVisitor);
+          } else if (walkChildren) {
+            schema[key] = walkObject(subSchema, (node) => schemaVisitor(node, false));
           }
         }
       }
@@ -234,7 +234,7 @@ export class Converter {
     for (const key in schema) {
       const subSchema = schema[key];
       if (subSchema !== null && typeof subSchema === 'object') {
-        schema[key] = walkObject(subSchema, schemaVisitor);
+        schema[key] = schemaVisitor(subSchema);
       }
     }
     return schema;
